@@ -1,0 +1,112 @@
+# =============================================================================
+# ECG Arrhythmia Classification — .gitignore
+# =============================================================================
+
+# ── Python ───────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# ── Virtual Environments ──────────────────────────────────────────────────────
+venv/
+env/
+ENV/
+.venv/
+.env/
+
+# ── Jupyter Notebooks ────────────────────────────────────────────────────────
+.ipynb_checkpoints
+*.ipynb_checkpoints/
+
+# ── TensorFlow / Keras ───────────────────────────────────────────────────────
+*.h5
+*.hdf5
+*.pb
+*.tflite
+saved_model/
+__pycache__/
+
+# Model checkpoints and logs (keep directory, ignore large files)
+outputs/checkpoints/*.h5
+outputs/checkpoints/*.hdf5
+outputs/checkpoints/saved_model/
+outputs/predictions/*.npy
+outputs/predictions/*.pkl
+
+# TensorBoard logs
+logs/
+runs/
+tensorboard_logs/
+
+# ── Dataset files ────────────────────────────────────────────────────────────
+# MIT-BIH raw data (large binary files)
+data/mitdb/*.dat
+data/mitdb/*.hea
+data/mitdb/*.atr
+data/mitdb/*.xws
+data/mitdb/*.qrs
+data/*.dat
+data/*.hea
+data/*.atr
+
+# ── macOS ─────────────────────────────────────────────────────────────────────
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# ── Windows ───────────────────────────────────────────────────────────────────
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# ── Linux ─────────────────────────────────────────────────────────────────────
+*~
+
+# ── IDE ───────────────────────────────────────────────────────────────────────
+.idea/
+.vscode/
+*.swp
+*.swo
+*.sublime-project
+*.sublime-workspace
+
+# ── Testing ───────────────────────────────────────────────────────────────────
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+*.cover
+*.py,cover
+.hypothesis/
+
+# ── Misc ─────────────────────────────────────────────────────────────────────
+*.log
+*.pid
+*.seed
+*.pid.lock
+*.bak
+*.tmp
+.env
+.envrc

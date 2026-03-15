@@ -1,0 +1,191 @@
+# =============================================================================
+# ECG Arrhythmia Classification — Training Configuration
+# =============================================================================
+# All hyperparameters, paths, and experiment settings are defined here.
+# Modify this file to reproduce or extend experiments without touching code.
+# =============================================================================
+
+# ── Reproducibility ───────────────────────────────────────────────────────────
+seed: 42
+deterministic: true          # Enables TF deterministic operations (slower)
+
+# ── Dataset ───────────────────────────────────────────────────────────────────
+data:
+  raw_data_dir: "data/mitdb"          # Directory containing .dat/.hea/.atr files
+  processed_dir: "data/processed"    # Cached preprocessed segments (numpy arrays)
+  sampling_rate: 360                  # MIT-BIH native sampling rate (Hz)
+  num_classes: 5                      # N, S, V, F, Q
+
+  # AAMI EC57 class mapping
+  # Maps raw MIT-BIH annotation labels to 5 AAMI superclasses
+  class_mapping:
+    N: [N, L, R, e, j]               # Normal beats
+    S: [A, a, J, S]                  # Supraventricular ectopic
+    V: [V, E]                        # Ventricular ectopic
+    F: [F]                           # Fusion beats
+    Q: [/, f, Q, "!"]               # Unknown / paced
+
+  # Patient-wise train/test split
+  # These are MIT-BIH record IDs (patient identifiers)
+  train_records:
+    - "100" - "101" - "103" - "105" - "106" - "107" - "108"
+    - "109" - "111" - "112" - "113" - "114" - "115" - "116"
+    - "117" - "118" - "119" - "121" - "122" - "123" - "124"
+    - "200" - "201" - "202" - "203" - "205" - "207" - "208"
+    - "209" - "210" - "212" - "213" - "214" - "215" - "217"
+    - "219" - "220"
+
+  test_records:
+    - "221" - "222" - "223" - "228" - "230" - "231" - "232"
+    - "233" - "234"
+
+# ── Signal Preprocessing ──────────────────────────────────────────────────────
+preprocessing:
+  # Bandpass filter settings
+  bandpass:
+    lowcut: 0.5                       # High-pass cutoff frequency (Hz)
+    highcut: 40.0                     # Low-pass cutoff frequency (Hz)
+    order: 4                          # Butterworth filter order
+    method: "sosfiltfilt"            # Zero-phase filtering method
+
+  # R-peak detection
+  rpeak:
+    min_distance_ms: 200              # Minimum distance between peaks (ms)
+    min_height_factor: 0.3            # Fraction of max amplitude for threshold
+    integration_window_ms: 150        # Moving window integration length (ms)
+
+  # Heartbeat segmentation
+  segmentation:
+    samples_before: 180               # Samples to include before R-peak
+    samples_after: 180                # Samples to include after R-peak
+    segment_length: 360               # Total samples per beat (must equal above sum)
+    normalize: true                   # Z-score normalize each segment
+    lead: 0                           # Which lead to use (0=MLII, 1=V1)
+
+# ── Data Augmentation ─────────────────────────────────────────────────────────
+augmentation:
+  enabled: true
+  probability: 0.5                    # Probability of applying augmentation per sample
+
+  gaussian_noise:
+    enabled: true
+    std_range: [0.01, 0.05]          # Range for noise standard deviation
+
+  time_shift:
+    enabled: true
+    max_shift: 10                     # Maximum shift in samples (±)
+
+  amplitude_scale:
+    enabled: true
+    scale_range: [0.9, 1.1]          # Amplitude scaling factor range
+
+  signal_stretch:
+    enabled: true
+    stretch_range: [0.9, 1.1]        # Time-stretch factor range
+
+# ── Model Architecture ────────────────────────────────────────────────────────
+model:
+  name: "CNN_LSTM_Arrhythmia"
+  input_length: 360                   # Input signal length (samples)
+  input_channels: 1                   # Number of input channels (leads)
+  num_classes: 5
+
+  # 1D Convolutional blocks
+  cnn:
+    filters: [32, 64, 128, 256]      # Filters per Conv1D layer
+    kernel_sizes: [5, 5, 3, 3]       # Kernel sizes per Conv1D layer
+    pool_sizes: [2, 2, 2, 2]         # MaxPool sizes per Conv1D layer
+    activation: "relu"
+    use_batch_norm: true
+    use_dropout: false
+
+  # LSTM sequence modeling
+  lstm:
+    units: [128, 64]                  # Units per LSTM layer
+    dropout: 0.3                      # Recurrent dropout
+    recurrent_dropout: 0.0
+
+  # Classification head
+  dense:
+    units: [128, 64]                  # Units per Dense layer
+    activation: "relu"
+    dropout: [0.4, 0.3]              # Dropout per Dense layer
+    l2_reg: 0.0001                    # L2 regularization coefficient
+
+  output:
+    activation: "softmax"
+
+# ── Training ──────────────────────────────────────────────────────────────────
+training:
+  epochs: 100
+  batch_size: 64
+  validation_split: 0.15             # Fraction of train set for validation
+
+  optimizer:
+    name: "adam"
+    learning_rate: 0.001
+    beta_1: 0.9
+    beta_2: 0.999
+    epsilon: 1.0e-7
+    clipnorm: 1.0                     # Gradient clipping by norm
+
+  loss:
+    name: "categorical_crossentropy"  # Options: categorical_crossentropy, focal
+    label_smoothing: 0.1             # Label smoothing factor
+    use_class_weights: true          # Inverse-frequency class weighting
+
+  # Learning rate schedule
+  lr_schedule:
+    enabled: true
+    type: "cosine_annealing"         # Options: cosine_annealing, step_decay, plateau
+    warmup_epochs: 5
+    min_lr: 1.0e-6
+
+  # Early stopping
+  early_stopping:
+    enabled: true
+    monitor: "val_f1_score"
+    patience: 15
+    restore_best_weights: true
+    mode: "max"
+
+  # Model checkpointing
+  checkpointing:
+    enabled: true
+    save_dir: "outputs/checkpoints"
+    monitor: "val_f1_score"
+    save_best_only: true
+    mode: "max"
+    filename: "best_model.h5"
+
+  # TensorBoard logging
+  tensorboard:
+    enabled: true
+    log_dir: "outputs/tensorboard"
+    update_freq: "epoch"
+
+# ── Evaluation ────────────────────────────────────────────────────────────────
+evaluation:
+  output_dir: "outputs/predictions"
+  generate_plots: true
+  metrics:
+    - accuracy
+    - precision
+    - recall
+    - f1_score
+    - roc_auc
+    - confusion_matrix
+    - matthews_corrcoef
+
+# ── Inference ─────────────────────────────────────────────────────────────────
+inference:
+  model_path: "outputs/checkpoints/best_model.h5"
+  buffer_size: 1800                  # Samples in streaming buffer (5 seconds)
+  latency_budget_ms: 100             # Maximum allowed latency per beat
+  confidence_threshold: 0.70         # Minimum confidence to report prediction
+
+# ── Logging ───────────────────────────────────────────────────────────────────
+logging:
+  level: "INFO"                      # DEBUG, INFO, WARNING, ERROR
+  log_file: "outputs/training.log"
+  console: true
